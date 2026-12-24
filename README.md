@@ -1,46 +1,91 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Auth Service
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+An authentication and authorization service built with Laravel 13 and Octane. It handles accounts for its own pages and works as an OAuth2 login server for other applications.
 
-## About Laravel
+## Features
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Login with email or phone, protected by reCAPTCHA and rate limits
+- Fingerprint and face login with passkeys (WebAuthn)
+- Google and GitHub login
+- OAuth2 server with PKCE for web and mobile applications
+- Password reset by email link or SMS code
+- Login history with IP address, browser and method
+- Roles and permissions, with admin pages to manage and block users
+- KYC levels with a review history
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Requirements
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.5 and Composer
+- Node.js and npm
+- SQLite for development, PostgreSQL or MySQL with Redis for production
 
-## Learning Laravel
+## Installation
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+```bash
+git clone https://github.com/AliYousefnejad/auth-service.git
+cd auth-service
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+php artisan passport:keys
+touch database/database.sqlite
+php artisan migrate
+php artisan db:seed --class=RoleSeeder
+npm run build
+```
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Start the server and the queue worker in two terminals:
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+```bash
+php artisan octane:start
+php artisan queue:work
+```
 
-## Contributing
+Open `http://localhost:8000/register`. Use `localhost` instead of `127.0.0.1`, because passkeys are tied to the domain in `APP_URL`.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Create the first admin after registering:
 
-## Code of Conduct
+```bash
+php artisan user:assign-role you@example.com admin
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+During development, emails and SMS messages are written to `storage/logs/laravel.log`, and reCAPTCHA uses Google's public test keys.
 
-## Security Vulnerabilities
+## Current user
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Client | Request | Not logged in |
+|---|---|---|
+| Same domain, session cookie | `GET /session` | `"authenticated": false` |
+| Other application, access token | `GET /api/v1/user` | `401` |
 
-## License
+Both return the account status. The other fields are described in the [architecture document](docs/TAD.md#current-user-for-frontends).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Connect an application
+
+```bash
+php artisan passport:client            # Web application with a server
+php artisan passport:client --public   # Mobile or browser application
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /oauth/authorize` | Send the user here to log in |
+| `POST /oauth/token` | Exchange the code or refresh token |
+| `GET /api/v1/user` | Read the user |
+
+Available scopes: `profile`, `email`, `phone` and `kyc`.
+
+## Tests
+
+```bash
+php artisan test
+vendor/bin/pint
+```
+
+## Documentation
+
+- [Technical architecture](docs/TAD.md): design, security rules, permissions and deployment
+- [Entity relationship diagram](docs/ERD.md): database tables
+
+Read the [deployment steps](docs/TAD.md#deployment) before going to production. A real SMS provider must be added first, and the service has not been tested on PostgreSQL or MySQL yet.
