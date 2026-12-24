@@ -23,6 +23,7 @@ erDiagram
         timestamp created_at
         timestamp updated_at
         string phone UK "nullable, international format"
+        timestamp blocked_at "nullable, set while blocked"
     }
     passkeys {
         bigint id PK
@@ -71,7 +72,7 @@ erDiagram
     }
 ```
 
-Deleting a user also deletes their passkeys, login attempts and role assignments. `password_reset_tokens` ships with Laravel and is not used yet.
+Deleting a user also deletes their passkeys, login attempts and role assignments. Reset codes sent by SMS live in the cache for 10 minutes, not in a table.
 
 ## Framework tables
 
