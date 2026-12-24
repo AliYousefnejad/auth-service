@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Rules\Recaptcha;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -23,9 +24,21 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'phone' => ['nullable', 'required_without:email', 'string'],
-            'email' => ['nullable', 'required_without:phone', 'email'],
-            'password' => ['required', 'min:12', 'string'],
+            'login' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string', 'max:255'],
+            'remember' => ['boolean'],
+            'g-recaptcha-response' => ['bail', 'required', 'string', new Recaptcha],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'login' => 'email or phone',
+            'g-recaptcha-response' => 'captcha',
         ];
     }
 }
