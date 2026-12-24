@@ -18,9 +18,7 @@ use App\Http\Controllers\Auth\SocialLoginController;
 use App\Http\Controllers\SessionController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('dashboard');
-});
+Route::redirect('/', '/dashboard');
 
 Route::get('/session', [SessionController::class, 'show'])->name('session.show');
 
