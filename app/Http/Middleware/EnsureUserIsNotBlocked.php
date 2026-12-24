@@ -22,9 +22,11 @@ class EnsureUserIsNotBlocked
             return $next($request);
         }
 
-        $this->loginService->logout($request);
+        if ($request->hasSession()) {
+            $this->loginService->logout($request);
+        }
 
-        abort_if($request->expectsJson(), Response::HTTP_FORBIDDEN, __('auth.blocked'));
+        abort_if($request->is('api/*') || $request->expectsJson(), Response::HTTP_FORBIDDEN, __('auth.blocked'));
 
         return redirect()->route('login')->withErrors(['login' => __('auth.blocked')]);
     }

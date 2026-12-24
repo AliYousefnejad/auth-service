@@ -8,8 +8,11 @@ use Illuminate\Support\Str;
 
 class BlockService
 {
+    public function __construct(private TokenService $tokenService) {}
+
     /**
-     * Block the user. Their open sessions end on the next request.
+     * Block the user. Their open sessions end on the next request,
+     * and other applications lose access.
      */
     public function block(User $actor, User $user): void
     {
@@ -17,6 +20,8 @@ class BlockService
             'blocked_at' => now(),
             'remember_token' => Str::random(60),
         ])->save();
+
+        $this->tokenService->revokeAll($user);
 
         Log::info('User blocked.', ['actor_id' => $actor->id, 'user_id' => $user->id]);
     }

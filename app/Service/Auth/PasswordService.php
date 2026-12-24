@@ -23,6 +23,8 @@ class PasswordService
 
     private const CODE_LIFETIME_SECONDS = 600;
 
+    public function __construct(private TokenService $tokenService) {}
+
     /**
      * Send a reset link by email. Unknown addresses are ignored silently.
      *
@@ -98,7 +100,8 @@ class PasswordService
 
     /**
      * Save the new password. Every other device is logged out,
-     * because sessions store a fingerprint of the old password.
+     * because sessions store a fingerprint of the old password,
+     * and other applications must ask for a new login.
      */
     public function change(User $user, #[\SensitiveParameter] string $password): void
     {
@@ -106,6 +109,8 @@ class PasswordService
             'password' => $password,
             'remember_token' => Str::random(60),
         ])->save();
+
+        $this->tokenService->revokeAll($user);
 
         $user->notify(new PasswordChanged);
     }
