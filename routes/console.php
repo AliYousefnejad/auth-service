@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('model:prune', ['--model' => [LoginAttempt::class]])->daily()->onOneServer();
+Schedule::command('passport:purge')->daily()->onOneServer();

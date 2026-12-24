@@ -8,6 +8,8 @@ enum LoginMethod: string
     case Passkey = 'passkey';
     case RememberMe = 'remember_me';
     case Registration = 'registration';
+    case Google = 'google';
+    case GitHub = 'github';
 
     public function label(): string
     {
@@ -16,6 +18,8 @@ enum LoginMethod: string
             self::Passkey => 'Fingerprint or face',
             self::RememberMe => 'Remembered device',
             self::Registration => 'Registration',
+            self::Google => 'Google',
+            self::GitHub => 'GitHub',
         };
     }
 }

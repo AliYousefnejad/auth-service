@@ -18,6 +18,10 @@
         <p data-passkey-error role="alert" class="text-sm text-red-700 dark:text-red-400"></p>
     </div>
 
+    @foreach (App\Enums\SocialProvider::configured() as $provider)
+        <a href="{{ route('social.redirect', $provider) }}" class="rounded-lg border border-neutral-300 px-4 py-2.5 text-center text-sm font-medium hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current dark:border-neutral-700 dark:hover:bg-neutral-800">Continue with {{ $provider->label() }}</a>
+    @endforeach
+
     <p class="text-sm"><a href="{{ route('password.request') }}" class="font-medium underline underline-offset-4">Forgot your password?</a></p>
     <p class="text-sm">New here? <a href="{{ route('register') }}" class="font-medium underline underline-offset-4">Create an account</a></p>
 </x-layout>

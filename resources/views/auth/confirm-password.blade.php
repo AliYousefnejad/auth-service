@@ -6,4 +6,6 @@
         <x-input label="Password" name="password" type="password" autocomplete="current-password" required autofocus />
         <x-button>Confirm</x-button>
     </form>
+
+    <p class="text-sm">No password yet? <a href="{{ route('password.request') }}" class="font-medium underline underline-offset-4">Set one by email</a></p>
 </x-layout>

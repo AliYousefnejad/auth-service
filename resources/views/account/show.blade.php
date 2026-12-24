@@ -12,6 +12,19 @@
     <p><a href="{{ route('account.passkeys') }}" class="font-medium underline underline-offset-4">Set up fingerprint or face login</a></p>
     <p><a href="{{ route('account.password') }}" class="font-medium underline underline-offset-4">Change your password</a></p>
 
+    @foreach (App\Enums\SocialProvider::configured() as $provider)
+        @if ($connectedProviders->contains($provider))
+            <form method="POST" action="{{ route('social.destroy', $provider) }}">
+                @csrf
+                @method('DELETE')
+                <x-button variant="secondary">Disconnect {{ $provider->label() }}</x-button>
+            </form>
+        @else
+            <p><a href="{{ route('social.connect', $provider) }}" class="font-medium underline underline-offset-4">Connect {{ $provider->label() }}</a></p>
+        @endif
+    @endforeach
+    <x-error name="social" />
+
     @can(App\Enums\Permission::ViewUsers)
         <p><a href="{{ route('admin.users.index') }}" class="font-medium underline underline-offset-4">Manage users</a></p>
     @endcan

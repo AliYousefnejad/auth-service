@@ -25,6 +25,7 @@ class RecordLoginAttempt
             Auth::viaRemember() => LoginMethod::RememberMe,
             $request->routeIs('passkey.login') => LoginMethod::Passkey,
             $request->routeIs('register.store') => LoginMethod::Registration,
+            $request->routeIs('social.callback') => LoginMethod::from($request->route()->originalParameter('provider')),
             default => LoginMethod::Password,
         };
 

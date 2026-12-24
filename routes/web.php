@@ -13,6 +13,7 @@ use App\Http\Controllers\Auth\PasskeyController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordWithCodeController;
+use App\Http\Controllers\Auth\SocialLoginController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -25,7 +26,11 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/register', [RegisterController::class, 'create'])->name('register');
     Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:auth')->name('register.store');
+
+    Route::get('/auth/{provider}/redirect', [SocialLoginController::class, 'redirect'])->name('social.redirect');
 });
+
+Route::get('/auth/{provider}/callback', [SocialLoginController::class, 'callback'])->middleware('throttle:auth')->name('social.callback');
 
 Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])->name('password.request');
 Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])->name('password.reset');
@@ -49,6 +54,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/passkeys', [PasskeyController::class, 'index'])
         ->middleware('password.confirm')
         ->name('account.passkeys');
+    Route::middleware('password.confirm')->group(function () {
+        Route::get('/account/social/{provider}/connect', [SocialLoginController::class, 'connect'])->name('social.connect');
+        Route::delete('/account/social/{provider}', [SocialLoginController::class, 'destroy'])->name('social.destroy');
+    });
     Route::get('/account/password', [ChangePasswordController::class, 'edit'])->name('account.password');
     Route::put('/account/password', [ChangePasswordController::class, 'update'])
         ->middleware('throttle:confirm-password')
