@@ -14,4 +14,14 @@ class UserPolicy
     {
         return $actor->hasPermission(Permission::AssignRoles) && ! $actor->is($user);
     }
+
+    /**
+     * Nobody can block themselves or someone with more access.
+     */
+    public function block(User $actor, User $user): bool
+    {
+        return $actor->hasPermission(Permission::BlockUsers)
+            && ! $actor->is($user)
+            && $actor->holdsPermissionsOf($user);
+    }
 }

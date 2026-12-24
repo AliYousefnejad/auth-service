@@ -7,4 +7,5 @@ enum Permission: string
     case ViewUsers = 'users.view';
     case ViewLoginAttempts = 'login_attempts.view';
     case AssignRoles = 'roles.assign';
+    case BlockUsers = 'users.block';
 }

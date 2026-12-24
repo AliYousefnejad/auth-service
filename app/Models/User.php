@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\Permission;
+use App\Notifications\PasswordResetLink;
 use App\Support\PhoneNumber;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -47,6 +48,28 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * Whether this user has every permission that the other user has.
+     */
+    public function holdsPermissionsOf(User $user): bool
+    {
+        return collect(Permission::cases())
+            ->every(fn (Permission $permission): bool => ! $user->hasPermission($permission) || $this->hasPermission($permission));
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
+    }
+
+    /**
+     * Send the reset link from the queue, so the response time does not reveal whether an account exists.
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new PasswordResetLink($token));
+    }
+
+    /**
      * Store emails in lowercase, because PostgreSQL compares text case-sensitively.
      *
      * @return Attribute<string, string>
@@ -73,6 +96,7 @@ class User extends Authenticatable implements PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'blocked_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

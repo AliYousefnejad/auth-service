@@ -2,6 +2,7 @@
 
 namespace App\Service\Auth;
 
+use App\Models\User;
 use App\Support\PhoneNumber;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\Request;
@@ -40,8 +41,16 @@ class LoginService
         $this->countAttempt($request, $ipKey, self::MAX_ATTEMPTS_PER_IP, self::IP_DECAY_SECONDS);
         $this->countAttempt($request, $accountKey, self::MAX_ATTEMPTS_PER_ACCOUNT, self::ACCOUNT_DECAY_SECONDS);
 
-        if (! Auth::attempt([...$credentials, 'password' => $password], $remember)) {
-            throw ValidationException::withMessages(['login' => __('auth.failed')]);
+        $isBlocked = false;
+
+        $isLoggedIn = Auth::attemptWhen([...$credentials, 'password' => $password], function (User $user) use (&$isBlocked): bool {
+            $isBlocked = $user->isBlocked();
+
+            return ! $isBlocked;
+        }, $remember);
+
+        if (! $isLoggedIn) {
+            throw ValidationException::withMessages(['login' => $isBlocked ? __('auth.blocked') : __('auth.failed')]);
         }
 
         RateLimiter::clear($ipKey);

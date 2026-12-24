@@ -2,12 +2,17 @@
 
 use App\Enums\Permission;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\UserBlockController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserRoleController;
+use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
+use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasskeyController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\Auth\ResetPasswordWithCodeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -22,6 +27,16 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:auth')->name('register.store');
 });
 
+Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])->name('password.request');
+Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])->name('password.reset');
+Route::get('/reset-password-code', [ResetPasswordWithCodeController::class, 'create'])->name('password.code');
+
+Route::middleware('throttle:auth')->group(function () {
+    Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])->name('password.email');
+    Route::post('/reset-password', [ResetPasswordController::class, 'store'])->name('password.update');
+    Route::post('/reset-password-code', [ResetPasswordWithCodeController::class, 'store'])->name('password.code.update');
+});
+
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
@@ -34,6 +49,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/passkeys', [PasskeyController::class, 'index'])
         ->middleware('password.confirm')
         ->name('account.passkeys');
+    Route::get('/account/password', [ChangePasswordController::class, 'edit'])->name('account.password');
+    Route::put('/account/password', [ChangePasswordController::class, 'update'])
+        ->middleware('throttle:confirm-password')
+        ->name('account.password.update');
 
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->can(Permission::ViewUsers)->name('users.index');
@@ -41,5 +60,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/users/{user}/roles', [UserRoleController::class, 'update'])
             ->middleware('password.confirm')
             ->name('users.roles.update');
+        Route::post('/users/{user}/block', [UserBlockController::class, 'store'])->can('block', 'user')->name('users.block');
+        Route::delete('/users/{user}/block', [UserBlockController::class, 'destroy'])->can('block', 'user')->name('users.unblock');
     });
 });

@@ -4,12 +4,15 @@ namespace App\Providers;
 
 use App\Enums\Permission;
 use App\Models\User;
+use App\Service\Sms\LogSmsSender;
+use App\Service\Sms\SmsSender;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Passkeys\Passkeys;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,7 +21,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(SmsSender::class, fn (): SmsSender => match (config('services.sms.driver')) {
+            'log' => new LogSmsSender,
+        });
     }
 
     /**
@@ -29,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
         foreach (Permission::cases() as $permission) {
             Gate::define($permission->value, fn (User $user): bool => $user->hasPermission($permission));
         }
+
+        Passkeys::authorizeLoginUsing(fn (Request $request, User $user): bool => ! $user->isBlocked());
 
         Password::defaults(fn (): Password => Password::min(12)->max(72));
 

@@ -1,9 +1,21 @@
 <x-layout :title="$user->name" wide>
     <p class="break-all">{{ $user->email }} @if ($user->phone) / {{ $user->phone }} @endif</p>
 
-    @if (session('status'))
-        <p role="status" class="text-sm text-green-700 dark:text-green-400">{{ session('status') }}</p>
+    <x-status />
+
+    @if ($user->isBlocked())
+        <p class="text-sm text-red-700 dark:text-red-400">Blocked {{ $user->blocked_at->diffForHumans() }}</p>
     @endif
+
+    @can('block', $user)
+        <form method="POST" action="{{ $user->isBlocked() ? route('admin.users.unblock', $user) : route('admin.users.block', $user) }}">
+            @csrf
+            @if ($user->isBlocked())
+                @method('DELETE')
+            @endif
+            <x-button variant="secondary">{{ $user->isBlocked() ? 'Unblock user' : 'Block user' }}</x-button>
+        </form>
+    @endcan
 
     <section class="flex flex-col gap-3">
         <h2 class="text-lg font-semibold">Roles</h2>
