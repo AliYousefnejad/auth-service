@@ -268,4 +268,4 @@ IP addresses are personal data. They are deleted after 90 days (`LoginAttempt::R
 | Sessions for our own pages, OAuth2 for other applications | A session can be ended at any time and its cookie is hidden from JavaScript. Tokens are for applications on other domains and mobile apps. |
 | Permissions in code, roles in the database | A permission only matters where code checks it, while roles can differ per installation |
 | Own roles code instead of a package | The need is small, and Laravel already provides Gates and Policies |
-| Portable migrations | The service must run on both PostgreSQL and MySQL. So far it has only been tested on SQLite. |
+| Portable migrations | The service must run on both PostgreSQL and MySQL. GitHub Actions runs every test on both, and on SQLite, after each push. |

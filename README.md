@@ -1,5 +1,7 @@
 # Auth Service
 
+[![Tests](https://github.com/AliYousefnejad/auth-service/actions/workflows/tests.yml/badge.svg)](https://github.com/AliYousefnejad/auth-service/actions/workflows/tests.yml)
+
 An authentication and authorization service built with Laravel 13 and Octane. It handles accounts for its own pages and works as an OAuth2 login server for other applications.
 
 ## Features
@@ -85,9 +87,11 @@ php artisan test
 vendor/bin/pint
 ```
 
+GitHub Actions runs the tests on SQLite, MySQL 8.4 and PostgreSQL 18 after every push.
+
 ## Documentation
 
 - [Technical architecture](docs/TAD.md): design, security rules, permissions and deployment
 - [Entity relationship diagram](docs/ERD.md): database tables
 
-Read the [deployment steps](docs/TAD.md#deployment) before going to production. Kavenegar needs an API key and an approved template, and a real Shahkar provider must be added first. The service has not been tested on PostgreSQL or MySQL yet.
+Read the [deployment steps](docs/TAD.md#deployment) before going to production. Kavenegar needs an API key and an approved template, and a real Shahkar provider must be added first.
