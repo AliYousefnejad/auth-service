@@ -1,8 +1,6 @@
 <x-layout :title="$user->name" wide>
     <p class="break-all">{{ $user->email }} @if ($user->phone) / {{ $user->phone }} @endif</p>
 
-    <x-status />
-
     @if ($user->isBlocked())
         <p class="text-sm text-red-700 dark:text-red-400">Blocked {{ $user->blocked_at->diffForHumans() }}</p>
     @endif
@@ -17,8 +15,7 @@
         </form>
     @endcan
 
-    <section class="flex flex-col gap-3">
-        <h2 class="text-lg font-semibold">Roles</h2>
+    <x-card title="Roles">
         @can('updateRoles', $user)
             <form method="POST" action="{{ route('admin.users.roles.update', $user) }}" class="flex flex-col items-start gap-3">
                 @csrf
@@ -35,10 +32,9 @@
         @else
             <p class="text-sm">{{ $user->roles->pluck('name')->join(', ') ?: 'No roles' }}</p>
         @endcan
-    </section>
+    </x-card>
 
-    <section class="flex flex-col gap-3">
-        <h2 class="text-lg font-semibold">Identity (KYC)</h2>
+    <x-card title="Identity (KYC)">
         <p class="text-sm">Level {{ $user->kyc_level->value }}: {{ $user->kyc_level->label() }}</p>
 
         @can('updateKyc', $user)
@@ -47,7 +43,7 @@
                 @method('PUT')
                 <div class="flex flex-col gap-1.5">
                     <label for="kyc_level" class="text-sm font-medium">New level</label>
-                    <select id="kyc_level" name="kyc_level" class="rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base dark:border-neutral-700 dark:bg-neutral-900">
+                    <select id="kyc_level" name="kyc_level" class="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base dark:border-stone-700 dark:bg-stone-900">
                         @foreach (App\Enums\KycLevel::cases() as $level)
                             <option value="{{ $level->value }}" @selected($level === $user->kyc_level)>{{ $level->value }}: {{ $level->label() }}</option>
                         @endforeach
@@ -61,17 +57,16 @@
 
         <ul class="flex flex-col gap-1 text-sm">
             @foreach ($kycReviews as $kycReview)
-                <li>{{ $kycReview->created_at->toDateString() }}: {{ $kycReview->old_level->value }} to {{ $kycReview->new_level->value }} by {{ $kycReview->reviewer?->name ?? 'deleted user' }}. {{ $kycReview->note }}</li>
+                <li>{{ $kycReview->created_at->toDateString() }}: {{ $kycReview->old_level->value }} to {{ $kycReview->new_level->value }} by {{ $kycReview->reviewer?->name ?? 'the system' }}. {{ $kycReview->note }}</li>
             @endforeach
         </ul>
-    </section>
+    </x-card>
 
     @if ($loginAttempts !== null)
-        <section class="flex flex-col gap-3">
-            <h2 class="text-lg font-semibold">Recent logins</h2>
+        <x-card title="Recent logins">
             <x-login-attempts :login-attempts="$loginAttempts" />
-        </section>
+        </x-card>
     @endif
 
-    <p><a href="{{ route('admin.users.index') }}" class="font-medium underline underline-offset-4">Back to users</a></p>
+    <p><x-link href="{{ route('admin.users.index') }}">Back to users</x-link></p>
 </x-layout>

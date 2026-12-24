@@ -8,5 +8,5 @@
         <x-button>Save password</x-button>
     </form>
 
-    <p class="text-sm"><a href="{{ route('dashboard') }}" class="font-medium underline underline-offset-4">Back to your account</a></p>
+    <p class="text-sm"><x-link href="{{ route('dashboard') }}">Back to your account</x-link></p>
 </x-layout>

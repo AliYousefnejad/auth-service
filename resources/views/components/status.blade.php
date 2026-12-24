@@ -1,3 +1,3 @@
 @if (session('status'))
-    <p role="status" class="text-sm text-green-700 dark:text-green-400">{{ session('status') }}</p>
+    <p role="status" class="rounded-lg bg-emerald-100 px-3 py-2.5 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{{ session('status') }}</p>
 @endif
