@@ -76,7 +76,7 @@ it('logs a user in to our own application without a consent page', function () {
 
     expect($tokens['expires_in'])->toBeLessThanOrEqual(900);
     userInfo($tokens['access_token'])->assertOk()->assertExactJson(['data' => [
-        'id' => (string) $this->user->id, 'name' => 'Sam', 'email' => 'sam@example.com', 'email_verified' => true,
+        'id' => (string) $this->user->id, 'status' => 'active', 'name' => 'Sam', 'email' => 'sam@example.com', 'email_verified' => true,
     ]]);
 });
 
