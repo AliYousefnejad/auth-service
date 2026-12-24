@@ -1,4 +1,6 @@
 <x-layout title="Log in">
+    <x-status />
+
     <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-4">
         @csrf
         <x-input label="Email or phone" name="login" autocomplete="username" required autofocus />
@@ -16,5 +18,6 @@
         <p data-passkey-error role="alert" class="text-sm text-red-700 dark:text-red-400"></p>
     </div>
 
+    <p class="text-sm"><a href="{{ route('password.request') }}" class="font-medium underline underline-offset-4">Forgot your password?</a></p>
     <p class="text-sm">New here? <a href="{{ route('register') }}" class="font-medium underline underline-offset-4">Create an account</a></p>
 </x-layout>

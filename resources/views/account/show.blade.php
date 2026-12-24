@@ -1,4 +1,6 @@
 <x-layout title="Your account" wide>
+    <x-status />
+
     <div class="flex flex-wrap items-center justify-between gap-4">
         <p>Logged in as <strong class="break-all">{{ $user->email }}</strong></p>
         <form method="POST" action="{{ route('logout') }}">
@@ -8,6 +10,7 @@
     </div>
 
     <p><a href="{{ route('account.passkeys') }}" class="font-medium underline underline-offset-4">Set up fingerprint or face login</a></p>
+    <p><a href="{{ route('account.password') }}" class="font-medium underline underline-offset-4">Change your password</a></p>
 
     @can(App\Enums\Permission::ViewUsers)
         <p><a href="{{ route('admin.users.index') }}" class="font-medium underline underline-offset-4">Manage users</a></p>
