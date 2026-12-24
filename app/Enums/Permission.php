@@ -9,4 +9,5 @@ enum Permission: string
     case AssignRoles = 'roles.assign';
     case BlockUsers = 'users.block';
     case UpdateKyc = 'kyc.update';
+    case ResetTwoFactor = 'two_factor.reset';
 }

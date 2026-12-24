@@ -10,7 +10,7 @@ A Laravel application that handles accounts:
 - **Login server** (OAuth2): other applications send their users here to log in.
 - **Authorization** (what may you do?): roles, permissions, user administration and blocking.
 
-Not built yet: a real Shahkar provider, uploading KYC documents, and an admin action to reset two-factor login.
+Not built yet: a real Shahkar provider and uploading KYC documents.
 
 ## Overview
 
@@ -113,6 +113,7 @@ After a password, SMS code, Google or GitHub login, the user also enters a code 
 - The secret is encrypted. Each app code works once.
 - 8 recovery codes are shown once and stored as hashes.
 - 5 tries in 15 minutes per user. Starting the login again does not reset this.
+- A person with `two_factor.reset` can turn it off for a user who lost everything. This asks for the password, is logged, and sends the user an email. The same limits as for blocking apply.
 
 ## Password reset
 
@@ -220,6 +221,7 @@ A user has roles, and a role has permissions. Code checks permissions, never rol
 | `roles.assign` | Change the roles of other users | Yes | No |
 | `users.block` | Block and unblock other users | Yes | No |
 | `kyc.update` | Change the KYC level of other users | Yes | No |
+| `two_factor.reset` | Turn off two-factor login for other users | Yes | No |
 
 Users without a role can only use their own account. Three rules protect access:
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\UserBlockController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserKycController;
 use App\Http\Controllers\Admin\UserRoleController;
+use App\Http\Controllers\Admin\UserTwoFactorController;
 use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\EmailVerificationController;
@@ -112,6 +113,10 @@ Route::middleware('auth')->group(function () {
             ->middleware('password.confirm')
             ->name('users.roles.update');
         Route::put('/users/{user}/kyc', [UserKycController::class, 'update'])->name('users.kyc.update');
+        Route::delete('/users/{user}/two-factor', [UserTwoFactorController::class, 'destroy'])
+            ->can('resetTwoFactor', 'user')
+            ->middleware('password.confirm')
+            ->name('users.two-factor.destroy');
         Route::post('/users/{user}/block', [UserBlockController::class, 'store'])->can('block', 'user')->name('users.block');
         Route::delete('/users/{user}/block', [UserBlockController::class, 'destroy'])->can('block', 'user')->name('users.unblock');
     });

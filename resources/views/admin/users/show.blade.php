@@ -62,6 +62,21 @@
         </ul>
     </x-card>
 
+    <x-card title="Two-factor login">
+        <p class="text-sm"><x-badge :good="$user->hasTwoFactorEnabled()">{{ $user->hasTwoFactorEnabled() ? 'On' : 'Off' }}</x-badge></p>
+
+        @if ($user->hasTwoFactorEnabled())
+            @can('resetTwoFactor', $user)
+                <p class="text-sm text-stone-600 dark:text-stone-400">Only do this after checking who is asking. The user gets an email about it.</p>
+                <form method="POST" action="{{ route('admin.users.two-factor.destroy', $user) }}">
+                    @csrf
+                    @method('DELETE')
+                    <x-button variant="secondary">Turn off two-factor login</x-button>
+                </form>
+            @endcan
+        @endif
+    </x-card>
+
     @if ($loginAttempts !== null)
         <x-card title="Recent logins">
             <x-login-attempts :login-attempts="$loginAttempts" />

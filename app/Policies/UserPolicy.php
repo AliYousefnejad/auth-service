@@ -26,6 +26,16 @@ class UserPolicy
     }
 
     /**
+     * Two-factor login protects the account from others, so this has the same limits as blocking.
+     */
+    public function resetTwoFactor(User $actor, User $user): bool
+    {
+        return $actor->hasPermission(Permission::ResetTwoFactor)
+            && ! $actor->is($user)
+            && $actor->holdsPermissionsOf($user);
+    }
+
+    /**
      * Nobody can review their own identity.
      */
     public function updateKyc(User $actor, User $user): bool

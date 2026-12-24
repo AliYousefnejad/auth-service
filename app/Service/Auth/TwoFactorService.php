@@ -4,6 +4,7 @@ namespace App\Service\Auth;
 
 use App\Enums\LoginMethod;
 use App\Models\User;
+use App\Notifications\TwoFactorReset;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -11,6 +12,7 @@ use BaconQrCode\Writer;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -66,6 +68,18 @@ class TwoFactorService
             'two_factor_last_step' => 0,
             'two_factor_confirmed_at' => null,
         ])->save();
+    }
+
+    /**
+     * Turn off two-factor login for a user who lost their phone and recovery codes.
+     */
+    public function reset(User $actor, User $user): void
+    {
+        $this->disable($user);
+
+        Log::info('Two-factor login reset.', ['actor_id' => $actor->id, 'user_id' => $user->id]);
+
+        $user->notify(new TwoFactorReset);
     }
 
     /**
