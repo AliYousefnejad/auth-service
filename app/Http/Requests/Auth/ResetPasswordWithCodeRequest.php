@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Support\Digits;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
@@ -27,5 +28,12 @@ class ResetPasswordWithCodeRequest extends FormRequest
             'code' => ['required', 'string', 'digits:6'],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('code'))) {
+            $this->merge(['code' => trim(Digits::toEnglish($this->input('code')))]);
+        }
     }
 }

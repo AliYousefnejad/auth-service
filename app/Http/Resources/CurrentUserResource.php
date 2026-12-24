@@ -23,6 +23,8 @@ class CurrentUserResource extends JsonResource
             'email' => $this->email,
             'email_verified' => $this->email_verified_at !== null,
             'phone' => $this->phone,
+            'phone_verified' => $this->phone_verified_at !== null,
+            'two_factor_enabled' => $this->hasTwoFactorEnabled(),
             'status' => $this->status(),
             'kyc_level' => $this->kyc_level,
             'permissions' => array_values(array_filter(

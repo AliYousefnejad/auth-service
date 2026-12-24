@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Service\Auth\PasswordService;
+use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -30,8 +31,10 @@ class ForgotPasswordController extends Controller
             return back()->with('status', 'If this account exists, we sent it an email with a reset link.');
         }
 
-        $this->passwordService->sendResetCode($login);
-        $request->session()->put('password_reset_phone', $login);
+        $phone = PhoneNumber::normalize($login);
+
+        $this->passwordService->sendResetCode($phone);
+        $request->session()->put('password_reset_phone', $phone);
 
         return redirect()->route('password.code')->with('status', 'If this account exists, we sent it a code by SMS.');
     }

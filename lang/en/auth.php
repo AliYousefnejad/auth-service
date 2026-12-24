@@ -17,6 +17,9 @@ return [
     'password' => 'The provided password is incorrect.',
     'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
 
+    'code' => 'This code is wrong or has expired.',
+    'code_limit' => 'Too many codes were requested. Please try again later.',
+    'two_factor' => 'This code is wrong or was already used.',
     'blocked' => 'This account is blocked. Please contact support.',
 
 ];

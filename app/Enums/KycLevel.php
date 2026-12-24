@@ -5,7 +5,7 @@ namespace App\Enums;
 enum KycLevel: int
 {
     case Unverified = 0;
-    case Contact = 1;
+    case Shahkar = 1;
     case Identity = 2;
     case Full = 3;
 
@@ -13,7 +13,7 @@ enum KycLevel: int
     {
         return match ($this) {
             self::Unverified => 'Not verified',
-            self::Contact => 'Contact details confirmed',
+            self::Shahkar => 'Phone and national code matched',
             self::Identity => 'Identity document checked',
             self::Full => 'Identity and address checked',
         };

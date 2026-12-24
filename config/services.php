@@ -49,6 +49,20 @@ return [
 
     'sms' => [
         'driver' => env('SMS_DRIVER', 'log'),
+
+        'kavenegar' => [
+            'api_key' => env('KAVENEGAR_API_KEY'),
+            'templates' => [
+                'login' => env('KAVENEGAR_TEMPLATE_LOGIN', env('KAVENEGAR_TEMPLATE')),
+                'verify_phone' => env('KAVENEGAR_TEMPLATE_VERIFY_PHONE', env('KAVENEGAR_TEMPLATE')),
+                'reset_password' => env('KAVENEGAR_TEMPLATE_RESET_PASSWORD', env('KAVENEGAR_TEMPLATE')),
+            ],
+        ],
+    ],
+
+    'shahkar' => [
+        'driver' => env('SHAHKAR_DRIVER', 'fake'),
+        'fake_answer' => (bool) env('SHAHKAR_FAKE_ANSWER', true),
     ],
 
     'recaptcha' => [

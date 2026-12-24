@@ -25,6 +25,7 @@ class UserInfoResource extends JsonResource
             'email' => $this->when($this->tokenCan('email'), $this->email),
             'email_verified' => $this->when($this->tokenCan('email'), $this->email_verified_at !== null),
             'phone' => $this->when($this->tokenCan('phone'), $this->phone),
+            'phone_verified' => $this->when($this->tokenCan('phone'), $this->phone_verified_at !== null),
             'kyc_level' => $this->when($this->tokenCan('kyc'), $this->kyc_level),
         ];
     }

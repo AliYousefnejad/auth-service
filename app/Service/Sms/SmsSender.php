@@ -2,7 +2,12 @@
 
 namespace App\Service\Sms;
 
+use App\Enums\OtpPurpose;
+
 interface SmsSender
 {
-    public function send(string $phone, #[\SensitiveParameter] string $message): void;
+    /**
+     * @throws SmsException
+     */
+    public function sendOtp(string $phone, #[\SensitiveParameter] string $code, OtpPurpose $purpose): void;
 }

@@ -20,14 +20,16 @@ class LoginController extends Controller
 
     public function store(LoginRequest $request): RedirectResponse
     {
-        $this->loginService->login(
+        $isLoggedIn = $this->loginService->login(
             $request,
             $request->validated('login'),
             $request->validated('password'),
             $request->boolean('remember'),
         );
 
-        return redirect()->intended(route('dashboard'));
+        return $isLoggedIn
+            ? redirect()->intended(route('dashboard'))
+            : redirect()->route('login.two-factor');
     }
 
     public function destroy(Request $request): RedirectResponse

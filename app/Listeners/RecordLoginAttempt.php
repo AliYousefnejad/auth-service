@@ -24,9 +24,7 @@ class RecordLoginAttempt
         $method = match (true) {
             Auth::viaRemember() => LoginMethod::RememberMe,
             $request->routeIs('passkey.login') => LoginMethod::Passkey,
-            $request->routeIs('register.store') => LoginMethod::Registration,
-            $request->routeIs('social.callback') => LoginMethod::from($request->route()->originalParameter('provider')),
-            default => LoginMethod::Password,
+            default => $this->methodFrom($request),
         };
 
         $this->record($request, LoginStatus::Succeeded, $method, $event->user->getAuthIdentifier());
@@ -34,12 +32,20 @@ class RecordLoginAttempt
 
     public function handleFailed(Failed $event): void
     {
-        $this->record(request(), LoginStatus::Failed, LoginMethod::Password, $event->user?->getAuthIdentifier());
+        $this->record(request(), LoginStatus::Failed, $this->methodFrom(request()), $event->user?->getAuthIdentifier());
     }
 
     public function handleLockout(Lockout $event): void
     {
         $this->record($event->request, LoginStatus::Blocked, LoginMethod::Password);
+    }
+
+    /**
+     * The login services note the method on the global request, because form requests are copies of it.
+     */
+    private function methodFrom(Request $request): LoginMethod
+    {
+        return $request->attributes->get('login_method', LoginMethod::Password);
     }
 
     private function record(Request $request, LoginStatus $status, LoginMethod $method, int|string|null $userId = null): void

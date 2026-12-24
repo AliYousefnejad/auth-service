@@ -2,12 +2,12 @@
 
 namespace App\Service\Auth;
 
+use App\Enums\LoginMethod;
 use App\Enums\SocialProvider;
 use App\Models\SocialAccount;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -15,22 +15,20 @@ use Laravel\Socialite\Two\User as ProviderUser;
 
 class SocialLoginService
 {
+    public function __construct(private LoginService $loginService) {}
+
     /**
      * Log in with a connected account, or create a new user.
      *
+     * @return bool Whether the user is logged in now, or false when the second step is needed
+     *
      * @throws ValidationException
      */
-    public function login(Request $request, SocialProvider $provider, ProviderUser $providerUser): void
+    public function login(Request $request, SocialProvider $provider, ProviderUser $providerUser): bool
     {
         $user = $this->findAccount($provider, $providerUser)?->user ?? $this->register($provider, $providerUser);
 
-        if ($user->isBlocked()) {
-            throw ValidationException::withMessages(['login' => __('auth.blocked')]);
-        }
-
-        Auth::login($user);
-
-        $request->session()->regenerate();
+        return $this->loginService->complete($request, $user, LoginMethod::from($provider->value));
     }
 
     /**

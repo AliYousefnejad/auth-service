@@ -59,9 +59,9 @@ class SocialLoginController extends Controller
             $providerUser = Socialite::driver($provider->value)->user();
 
             if ($user === null) {
-                $this->socialLoginService->login($request, $provider, $providerUser);
-
-                return redirect()->intended(route('dashboard'));
+                return $this->socialLoginService->login($request, $provider, $providerUser)
+                    ? redirect()->intended(route('dashboard'))
+                    : redirect()->route('login.two-factor');
             }
 
             $this->socialLoginService->connect($user, $provider, $providerUser);

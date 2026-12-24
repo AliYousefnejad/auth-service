@@ -2,15 +2,18 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\KycLevel;
 use App\Enums\Permission;
 use App\Enums\UserStatus;
+use App\Notifications\EmailVerificationLink;
 use App\Notifications\PasswordResetLink;
 use App\Support\PhoneNumber;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -24,8 +27,8 @@ use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 
 #[Fillable(['name', 'email', 'phone', 'password'])]
-#[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements OAuthenticatable, PasskeyUser
+#[Hidden(['password', 'remember_token', 'national_code', 'national_code_hash', 'two_factor_secret', 'two_factor_recovery_codes'])]
+class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable;
@@ -35,6 +38,7 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
      */
     protected $attributes = [
         'kyc_level' => KycLevel::Unverified->value,
+        'two_factor_last_step' => 0,
     ];
 
     /**
@@ -83,6 +87,35 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
             ->every(fn (Permission $permission): bool => ! $user->hasPermission($permission) || $this->hasPermission($permission));
     }
 
+    /**
+     * Find the user who proved to own this phone number.
+     *
+     * @param  Builder<User>  $query
+     */
+    #[Scope]
+    protected function withVerifiedPhone(Builder $query, string $phone): void
+    {
+        $query->where('phone', $phone)->whereNotNull('phone_verified_at');
+    }
+
+    /**
+     * The national code is stored encrypted, so finding duplicates needs a separate keyed hash.
+     */
+    public static function hashNationalCode(#[\SensitiveParameter] string $nationalCode): string
+    {
+        return hash_hmac('sha256', $nationalCode, config('app.key'));
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null;
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new EmailVerificationLink);
+    }
+
     public function status(): UserStatus
     {
         return $this->isBlocked() ? UserStatus::Blocked : UserStatus::Active;
@@ -128,7 +161,13 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'blocked_at' => 'datetime',
+            'national_code' => 'encrypted',
+            'national_code_verified_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
             'kyc_level' => KycLevel::class,
             'password' => 'hashed',
         ];

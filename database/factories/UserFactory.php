@@ -33,6 +33,14 @@ class UserFactory extends Factory
         ];
     }
 
+    public function withVerifiedPhone(string $phone = '+989121234567'): static
+    {
+        return $this->state([
+            'phone' => $phone,
+            'phone_verified_at' => now(),
+        ]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

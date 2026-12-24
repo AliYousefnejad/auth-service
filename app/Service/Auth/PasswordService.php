@@ -2,12 +2,10 @@
 
 namespace App\Service\Auth;
 
+use App\Enums\OtpPurpose;
 use App\Models\User;
 use App\Notifications\PasswordChanged;
-use App\Notifications\PasswordResetCode;
-use App\Support\PhoneNumber;
 use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -19,11 +17,10 @@ class PasswordService
 
     private const REQUEST_DECAY_SECONDS = 900;
 
-    private const MAX_CODE_ATTEMPTS = 5;
-
-    private const CODE_LIFETIME_SECONDS = 600;
-
-    public function __construct(private TokenService $tokenService) {}
+    public function __construct(
+        private TokenService $tokenService,
+        private OtpService $otpService,
+    ) {}
 
     /**
      * Send a reset link by email. Unknown addresses are ignored silently.
@@ -40,28 +37,13 @@ class PasswordService
     }
 
     /**
-     * Send a reset code by SMS. Unknown numbers are ignored silently.
+     * Send a reset code by SMS. Unknown and unverified numbers are ignored silently.
      *
      * @throws ValidationException
      */
     public function sendResetCode(string $phone): void
     {
-        $phone = PhoneNumber::normalize($phone);
-
-        $this->limitRequests($phone);
-
-        $user = User::firstWhere('phone', $phone);
-
-        if ($user === null) {
-            return;
-        }
-
-        $code = str_pad((string) random_int(0, 999_999), 6, '0', STR_PAD_LEFT);
-
-        Cache::put($this->codeKey($phone), ['user_id' => $user->id, 'hash' => $this->hashCode($code)], self::CODE_LIFETIME_SECONDS);
-        RateLimiter::clear($this->codeKey($phone).':attempts');
-
-        $user->notify(new PasswordResetCode($code));
+        $this->otpService->send(OtpPurpose::ResetPassword, $phone, User::withVerifiedPhone($phone)->value('id'), 'login');
     }
 
     /**
@@ -85,17 +67,9 @@ class PasswordService
      */
     public function resetWithCode(string $phone, #[\SensitiveParameter] string $code, #[\SensitiveParameter] string $password): void
     {
-        $key = $this->codeKey(PhoneNumber::normalize($phone));
-        $attempts = RateLimiter::hit($key.':attempts', self::CODE_LIFETIME_SECONDS);
-        $entry = Cache::get($key);
+        $userId = $this->otpService->verify(OtpPurpose::ResetPassword, $phone, $code);
 
-        if ($attempts > self::MAX_CODE_ATTEMPTS || $entry === null || ! hash_equals($entry['hash'], $this->hashCode($code))) {
-            throw ValidationException::withMessages(['code' => __('passwords.code')]);
-        }
-
-        Cache::forget($key);
-
-        $this->reset(User::findOrFail($entry['user_id']), $password);
+        $this->reset(User::findOrFail($userId), $password);
     }
 
     /**
@@ -134,15 +108,5 @@ class PasswordService
         if (RateLimiter::hit($key, self::REQUEST_DECAY_SECONDS) > self::MAX_REQUESTS) {
             throw ValidationException::withMessages(['login' => __('passwords.throttled')]);
         }
-    }
-
-    private function codeKey(string $phone): string
-    {
-        return 'password-reset-code:'.hash('sha256', $phone);
-    }
-
-    private function hashCode(#[\SensitiveParameter] string $code): string
-    {
-        return hash_hmac('sha256', $code, config('app.key'));
     }
 }

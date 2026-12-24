@@ -2,20 +2,20 @@
 
 namespace App\Service\Sms;
 
+use App\Enums\OtpPurpose;
 use Illuminate\Support\Facades\Log;
-use RuntimeException;
 
 /**
- * Writes messages to the log during development.
+ * Writes codes to the log during development.
  */
 class LogSmsSender implements SmsSender
 {
-    public function send(string $phone, #[\SensitiveParameter] string $message): void
+    public function sendOtp(string $phone, #[\SensitiveParameter] string $code, OtpPurpose $purpose): void
     {
         if (app()->isProduction()) {
-            throw new RuntimeException('Configure a real SMS provider. The log driver would expose reset codes.');
+            throw new SmsException('Set SMS_DRIVER to a real provider. The log driver would expose the codes.');
         }
 
-        Log::info("SMS to {$phone}: {$message}");
+        Log::info("SMS to {$phone} ({$purpose->value}): your code is {$code}");
     }
 }

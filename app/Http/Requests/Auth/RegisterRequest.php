@@ -31,7 +31,7 @@ class RegisterRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['bail', 'required', 'string', 'email', 'max:255', Rule::unique(User::class)],
-            'phone' => ['bail', 'nullable', 'string', 'regex:'.PhoneNumber::PATTERN, Rule::unique(User::class)],
+            'phone' => ['bail', 'nullable', 'string', 'regex:'.PhoneNumber::PATTERN, Rule::unique(User::class)->whereNotNull('phone_verified_at')],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
             'g-recaptcha-response' => ['bail', 'required', 'string', new Recaptcha],
         ];
@@ -43,7 +43,7 @@ class RegisterRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'phone.regex' => 'Enter the phone number with its country code, such as +491701234567.',
+            'phone.regex' => __('validation.phone'),
         ];
     }
 
