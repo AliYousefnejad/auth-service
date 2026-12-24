@@ -11,6 +11,7 @@ erDiagram
     users ||--o{ role_user : "is given"
     roles ||--o{ role_user : "is given to"
     users ||--o{ sessions : "is logged in through"
+    users ||--o{ social_accounts : "logs in with"
     users ||--o| password_reset_tokens : "resets password with"
 
     users {
@@ -18,7 +19,7 @@ erDiagram
         string name
         string email UK "always lowercase"
         timestamp email_verified_at "nullable"
-        string password "hashed"
+        string password "hashed, null for Google or GitHub users without one"
         string remember_token "nullable"
         timestamp created_at
         timestamp updated_at
@@ -35,10 +36,18 @@ erDiagram
         timestamp created_at
         timestamp updated_at
     }
+    social_accounts {
+        bigint id PK
+        bigint user_id FK "unique together with provider"
+        string provider "google, github"
+        string provider_id "unique together with provider"
+        timestamp created_at
+        timestamp updated_at
+    }
     login_attempts {
         bigint id PK
         bigint user_id FK "null when no account matched"
-        string method "password, passkey, remember_me, registration"
+        string method "password, passkey, remember_me, registration, google, github"
         string status "succeeded, failed, blocked"
         string ip_address "IPv4 or IPv6"
         string user_agent "browser, up to 512 characters"
@@ -72,7 +81,59 @@ erDiagram
     }
 ```
 
-Deleting a user also deletes their passkeys, login attempts and role assignments. Reset codes sent by SMS live in the cache for 10 minutes, not in a table.
+Deleting a user also deletes their passkeys, social accounts, login attempts and role assignments. Reset codes sent by SMS live in the cache for 10 minutes, not in a table.
+
+## OAuth2 server
+
+Other applications log users in through these Laravel Passport tables. They have no database foreign keys.
+
+```mermaid
+erDiagram
+    users ||--o{ oauth_auth_codes : "approves"
+    users ||--o{ oauth_access_tokens : "is represented by"
+    oauth_clients ||--o{ oauth_auth_codes : "requests"
+    oauth_clients ||--o{ oauth_access_tokens : "holds"
+    oauth_access_tokens ||--o| oauth_refresh_tokens : "is renewed with"
+
+    oauth_clients {
+        uuid id PK
+        string owner_type "null for our own applications"
+        bigint owner_id "null for our own applications"
+        string name
+        string secret "hashed, null for mobile and browser apps"
+        string provider "nullable"
+        text redirect_uris "JSON list"
+        text grant_types "JSON list"
+        boolean revoked
+        timestamp created_at
+        timestamp updated_at
+    }
+    oauth_auth_codes {
+        char id PK
+        bigint user_id
+        uuid client_id
+        text scopes "nullable"
+        boolean revoked
+        datetime expires_at
+    }
+    oauth_access_tokens {
+        char id PK
+        bigint user_id "nullable"
+        uuid client_id
+        string name "nullable"
+        text scopes "nullable"
+        boolean revoked
+        timestamp created_at
+        timestamp updated_at
+        datetime expires_at "15 minutes"
+    }
+    oauth_refresh_tokens {
+        char id PK
+        char access_token_id
+        boolean revoked
+        datetime expires_at "30 days"
+    }
+```
 
 ## Framework tables
 

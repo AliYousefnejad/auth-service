@@ -6,16 +6,18 @@ Update this file in the same commit as any change to components, permissions, se
 
 A Laravel application that handles accounts:
 
-- **Authentication** (who are you?): registration, password login, fingerprint or face login, login history, password reset by email or SMS.
+- **Authentication** (who are you?): registration, password login, fingerprint or face login, login history, password reset by email or SMS, Google and GitHub login.
+- **Login server** (OAuth2): other applications send their users here to log in.
 - **Authorization** (what may you do?): roles, permissions, user administration and blocking.
 
-Not built yet: email verification, a real SMS provider, and a shared login for other applications (OAuth).
+Not built yet: email verification, and a real SMS provider.
 
 ## Overview
 
 ```mermaid
 flowchart LR
     Browser["Browser or phone"] -->|HTTPS| Proxy["Load balancer"]
+    Clients["Other applications"] -->|OAuth2| Proxy
     Proxy --> App["Laravel on Octane and FrankenPHP<br>one or more servers"]
     App --> Database[("PostgreSQL or MySQL")]
     App --> Redis[("Redis<br>sessions, cache, rate limits, queue")]
@@ -32,6 +34,8 @@ This is the production design. Local development uses SQLite for everything.
 | Server | Laravel Octane with FrankenPHP |
 | Pages | Blade, Tailwind CSS 4 |
 | Fingerprint and face | `laravel/passkeys` (WebAuthn) |
+| OAuth2 server | `laravel/passport` |
+| Google and GitHub login | `laravel/socialite` |
 | Tests | Pest |
 
 ## Code structure
@@ -40,7 +44,7 @@ A request passes through these layers:
 
 | Layer | Location | Job |
 |---|---|---|
-| Route | `routes/web.php` | URL, middleware and permission |
+| Route | `routes/web.php`, `routes/api.php` | URL, middleware and permission |
 | Form request | `app/Http/Requests` | Validate input |
 | Controller | `app/Http/Controllers` | Connect the request, service and response |
 | Service | `app/Service/Auth` | Login, registration, captcha, password, blocking and role logic |
@@ -77,11 +81,47 @@ The device checks the fingerprint, face or PIN and signs a random challenge. The
 - **By email:** a link that works once, for 60 minutes.
 - **By phone:** a 6-digit code that works once, for 10 minutes and 5 tries.
 
-Each account can request 3 messages in 15 minutes. Known and unknown accounts get the same answer. Changing or resetting a password logs out every other device and sends an email notice.
+Each account can request 3 messages in 15 minutes. Known and unknown accounts get the same answer. Changing or resetting a password logs out every other device, ends the access of other applications and sends an email notice.
 
 Phone numbers are not verified at registration. Someone who enters a wrong number gives its owner the ability to reset the password, so verify numbers before relying on this in production.
 
 To add an SMS provider, create a class that implements `SmsSender` and add it to the `match` in `AppServiceProvider`. The `log` driver refuses to run in production.
+
+## Login server (OAuth2)
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Shop as Other application
+    participant Auth as This service
+    User->>Shop: Log in
+    Shop->>Auth: GET /oauth/authorize with a PKCE challenge
+    Auth->>User: Login page, if there is no session yet
+    Auth->>Shop: Redirect with a code that works once
+    Shop->>Auth: POST /oauth/token with the code and verifier
+    Auth-->>Shop: Access token and refresh token
+    Shop->>Auth: GET /api/v1/user
+    Auth-->>Shop: The user details covered by the scopes
+```
+
+| Scope | Shares |
+|---|---|
+| none | ID |
+| `profile` | Name |
+| `email` | Email and whether it is verified |
+| `phone` | Phone number |
+
+Register an application with `php artisan passport:client`. Add `--public` for mobile and browser apps, which cannot keep a secret and must use PKCE.
+
+- Our own applications with a secret skip the consent page. Public clients and clients with an owner always show it.
+- Clients created on the command line have no owner, so they count as our own. Set `owner_type` and `owner_id` for a third party.
+- Access tokens last 15 minutes and refresh tokens 30 days. Each refresh token works once.
+- The password, implicit and device grants are off.
+- Logging out here does not log the user out of the other applications. Each one has its own session.
+
+## Google and GitHub login
+
+A button appears once the provider has a client ID. A first login creates a user, but only with a verified email address. If that email already has an account, the user must log in and connect the provider on the account page. Connecting by email alone would let someone register with an address they do not own and wait for its real owner.
 
 ## Authorization
 
@@ -100,7 +140,7 @@ Users without a role can only use their own account. Three rules protect access:
 2. A role can only be given or taken by someone who holds all of its permissions.
 3. Nobody can block themselves or someone who has a permission they lack.
 
-A blocked user cannot log in by any method, and open sessions end on the next request.
+A blocked user cannot log in by any method, and open sessions end on the next request, and other applications lose access.
 
 Changing roles asks for the password and is written to the application log. Blocking is logged too.
 
@@ -123,17 +163,17 @@ IP addresses are personal data. They are deleted after 90 days (`LoginAttempt::R
 ## Deployment
 
 1. Set the production values listed in `.env.example`: HTTPS `APP_URL`, database, Redis, reCAPTCHA keys, mail server, SMS provider and `TRUSTED_PROXIES`.
-2. Run `php artisan migrate --force`.
+2. Run `php artisan passport:keys` once and use the same two keys on every server. Then run `php artisan migrate --force`.
 3. Run `php artisan db:seed --class=RoleSeeder --force`. It is safe to repeat.
 4. Run `npm run build`, then `php artisan octane:reload`.
-5. Run the Laravel scheduler, which deletes old login attempts, and a queue worker (`php artisan queue:work`), which sends email and SMS.
+5. Run the Laravel scheduler, which deletes old login attempts and tokens, and a queue worker (`php artisan queue:work`), which sends email and SMS.
 6. Create the first admin once: `php artisan user:assign-role you@example.com admin`.
 
 ## Decisions
 
 | Decision | Reason |
 |---|---|
-| Sessions instead of API tokens | The pages are served by the same application |
+| Sessions for our own pages, OAuth2 for other applications | A session can be ended at any time and its cookie is hidden from JavaScript. Tokens are for applications on other domains and mobile apps. |
 | Permissions in code, roles in the database | A permission only matters where code checks it, while roles can differ per installation |
 | Own roles code instead of a package | The need is small, and Laravel already provides Gates and Policies |
 | Portable migrations | The service must run on both PostgreSQL and MySQL. So far it has only been tested on SQLite. |
