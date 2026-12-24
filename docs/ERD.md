@@ -7,6 +7,8 @@ Update this file in the same commit as any migration. `tests/Feature/Documentati
 ```mermaid
 erDiagram
     users ||--o{ passkeys : "logs in with"
+    users ||--o{ kyc_reviews : "is reviewed in"
+    users ||--o{ kyc_reviews : "reviews"
     users ||--o{ login_attempts : "has history"
     users ||--o{ role_user : "is given"
     roles ||--o{ role_user : "is given to"
@@ -25,6 +27,7 @@ erDiagram
         timestamp updated_at
         string phone UK "nullable, international format"
         timestamp blocked_at "nullable, set while blocked"
+        tinyint kyc_level "0 to 3"
     }
     passkeys {
         bigint id PK
@@ -43,6 +46,15 @@ erDiagram
         string provider_id "unique together with provider"
         timestamp created_at
         timestamp updated_at
+    }
+    kyc_reviews {
+        bigint id PK
+        bigint user_id FK
+        bigint reviewer_id FK "null when the reviewer was deleted"
+        tinyint old_level
+        tinyint new_level
+        string note "reason"
+        timestamp created_at
     }
     login_attempts {
         bigint id PK
@@ -81,7 +93,7 @@ erDiagram
     }
 ```
 
-Deleting a user also deletes their passkeys, social accounts, login attempts and role assignments. Reset codes sent by SMS live in the cache for 10 minutes, not in a table.
+Deleting a user also deletes their passkeys, social accounts, KYC reviews, login attempts and role assignments. Reset codes sent by SMS live in the cache for 10 minutes, not in a table.
 
 ## OAuth2 server
 

@@ -10,7 +10,7 @@ A Laravel application that handles accounts:
 - **Login server** (OAuth2): other applications send their users here to log in.
 - **Authorization** (what may you do?): roles, permissions, user administration and blocking.
 
-Not built yet: email verification, and a real SMS provider.
+Not built yet: email verification, a real SMS provider, and uploading KYC documents.
 
 ## Overview
 
@@ -106,10 +106,11 @@ sequenceDiagram
 
 | Scope | Shares |
 |---|---|
-| none | ID |
+| none | ID and status |
 | `profile` | Name |
 | `email` | Email and whether it is verified |
 | `phone` | Phone number |
+| `kyc` | KYC level |
 
 Register an application with `php artisan passport:client`. Add `--public` for mobile and browser apps, which cannot keep a secret and must use PKCE.
 
@@ -118,6 +119,44 @@ Register an application with `php artisan passport:client`. Add `--public` for m
 - Access tokens last 15 minutes and refresh tokens 30 days. Each refresh token works once.
 - The password, implicit and device grants are off.
 - Logging out here does not log the user out of the other applications. Each one has its own session.
+
+## Current user for frontends
+
+| Frontend | Request | Not logged in |
+|---|---|---|
+| On this domain (session cookie) | `GET /session` | `200` with `"authenticated": false` |
+| Other domain or mobile app (access token) | `GET /api/v1/user` | `401` |
+
+```json
+{
+  "authenticated": true,
+  "user": {
+    "id": "1",
+    "name": "Sam",
+    "email": "sam@example.com",
+    "email_verified": true,
+    "phone": "+491701234567",
+    "status": "active",
+    "kyc_level": 2,
+    "permissions": ["users.view"]
+  }
+}
+```
+
+`/api/v1/user` puts the fields allowed by the scopes inside `data`, without `permissions`. When a user is blocked, `GET /session` answers once with `403` and `"status": "blocked"`, and then as for a guest. Access tokens of a blocked user get `401`.
+
+Frontends use these values to choose what to show. The server must still check every action.
+
+## KYC levels
+
+| Level | Meaning |
+|---|---|
+| 0 | Not verified |
+| 1 | Contact details confirmed |
+| 2 | Identity document checked |
+| 3 | Identity and address checked |
+
+A person with `kyc.update` sets the level by hand and gives a reason. Nobody can change their own level. Every change is kept in `kyc_reviews`.
 
 ## Google and GitHub login
 
@@ -133,6 +172,7 @@ A user has roles, and a role has permissions. Code checks permissions, never rol
 | `login_attempts.view` | See the login history of other users | Yes | Yes |
 | `roles.assign` | Change the roles of other users | Yes | No |
 | `users.block` | Block and unblock other users | Yes | No |
+| `kyc.update` | Change the KYC level of other users | Yes | No |
 
 Users without a role can only use their own account. Three rules protect access:
 
