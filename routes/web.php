@@ -1,6 +1,9 @@
 <?php
 
+use App\Enums\Permission;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasskeyController;
@@ -31,4 +34,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/passkeys', [PasskeyController::class, 'index'])
         ->middleware('password.confirm')
         ->name('account.passkeys');
+
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('/users', [UserController::class, 'index'])->can(Permission::ViewUsers)->name('users.index');
+        Route::get('/users/{user}', [UserController::class, 'show'])->can(Permission::ViewUsers)->name('users.show');
+        Route::put('/users/{user}/roles', [UserRoleController::class, 'update'])
+            ->middleware('password.confirm')
+            ->name('users.roles.update');
+    });
 });
