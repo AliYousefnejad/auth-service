@@ -4,6 +4,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\UserBlockController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\UserKycController;
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
@@ -14,11 +15,14 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordWithCodeController;
 use App\Http\Controllers\Auth\SocialLoginController;
+use App\Http\Controllers\SessionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('dashboard');
 });
+
+Route::get('/session', [SessionController::class, 'show'])->name('session.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -69,6 +73,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/users/{user}/roles', [UserRoleController::class, 'update'])
             ->middleware('password.confirm')
             ->name('users.roles.update');
+        Route::put('/users/{user}/kyc', [UserKycController::class, 'update'])->name('users.kyc.update');
         Route::post('/users/{user}/block', [UserBlockController::class, 'store'])->can('block', 'user')->name('users.block');
         Route::delete('/users/{user}/block', [UserBlockController::class, 'destroy'])->can('block', 'user')->name('users.unblock');
     });

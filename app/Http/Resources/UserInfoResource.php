@@ -20,10 +20,12 @@ class UserInfoResource extends JsonResource
     {
         return [
             'id' => (string) $this->id,
+            'status' => $this->status(),
             'name' => $this->when($this->tokenCan('profile'), $this->name),
             'email' => $this->when($this->tokenCan('email'), $this->email),
             'email_verified' => $this->when($this->tokenCan('email'), $this->email_verified_at !== null),
             'phone' => $this->when($this->tokenCan('phone'), $this->phone),
+            'kyc_level' => $this->when($this->tokenCan('kyc'), $this->kyc_level),
         ];
     }
 }

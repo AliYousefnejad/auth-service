@@ -48,6 +48,7 @@ class AppServiceProvider extends ServiceProvider
             'profile' => 'See your name',
             'email' => 'See your email address',
             'phone' => 'See your phone number',
+            'kyc' => 'See your identity verification level',
         ]);
 
         Passkeys::authorizeLoginUsing(fn (Request $request, User $user): bool => ! $user->isBlocked());

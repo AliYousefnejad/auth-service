@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\UserStatus;
 use App\Service\Auth\LoginService;
 use Closure;
 use Illuminate\Http\Request;
@@ -26,7 +27,12 @@ class EnsureUserIsNotBlocked
             $this->loginService->logout($request);
         }
 
-        abort_if($request->is('api/*') || $request->expectsJson(), Response::HTTP_FORBIDDEN, __('auth.blocked'));
+        if ($request->is('api/*') || $request->expectsJson()) {
+            return response()->json([
+                'message' => __('auth.blocked'),
+                'status' => UserStatus::Blocked,
+            ], Response::HTTP_FORBIDDEN);
+        }
 
         return redirect()->route('login')->withErrors(['login' => __('auth.blocked')]);
     }
