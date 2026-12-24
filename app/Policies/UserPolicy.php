@@ -24,4 +24,12 @@ class UserPolicy
             && ! $actor->is($user)
             && $actor->holdsPermissionsOf($user);
     }
+
+    /**
+     * Nobody can review their own identity.
+     */
+    public function updateKyc(User $actor, User $user): bool
+    {
+        return $actor->hasPermission(Permission::UpdateKyc) && ! $actor->is($user);
+    }
 }

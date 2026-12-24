@@ -3,7 +3,9 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\KycLevel;
 use App\Enums\Permission;
+use App\Enums\UserStatus;
 use App\Notifications\PasswordResetLink;
 use App\Support\PhoneNumber;
 use Database\Factories\UserFactory;
@@ -27,6 +29,21 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'kyc_level' => KycLevel::Unverified->value,
+    ];
+
+    /**
+     * @return HasMany<KycReview, $this>
+     */
+    public function kycReviews(): HasMany
+    {
+        return $this->hasMany(KycReview::class);
+    }
 
     /**
      * @return HasMany<LoginAttempt, $this>
@@ -64,6 +81,11 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
     {
         return collect(Permission::cases())
             ->every(fn (Permission $permission): bool => ! $user->hasPermission($permission) || $this->hasPermission($permission));
+    }
+
+    public function status(): UserStatus
+    {
+        return $this->isBlocked() ? UserStatus::Blocked : UserStatus::Active;
     }
 
     public function isBlocked(): bool
@@ -107,6 +129,7 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'blocked_at' => 'datetime',
+            'kyc_level' => KycLevel::class,
             'password' => 'hashed',
         ];
     }

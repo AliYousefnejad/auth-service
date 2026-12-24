@@ -37,6 +37,35 @@
         @endcan
     </section>
 
+    <section class="flex flex-col gap-3">
+        <h2 class="text-lg font-semibold">Identity (KYC)</h2>
+        <p class="text-sm">Level {{ $user->kyc_level->value }}: {{ $user->kyc_level->label() }}</p>
+
+        @can('updateKyc', $user)
+            <form method="POST" action="{{ route('admin.users.kyc.update', $user) }}" class="flex flex-col gap-3">
+                @csrf
+                @method('PUT')
+                <div class="flex flex-col gap-1.5">
+                    <label for="kyc_level" class="text-sm font-medium">New level</label>
+                    <select id="kyc_level" name="kyc_level" class="rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base dark:border-neutral-700 dark:bg-neutral-900">
+                        @foreach (App\Enums\KycLevel::cases() as $level)
+                            <option value="{{ $level->value }}" @selected($level === $user->kyc_level)>{{ $level->value }}: {{ $level->label() }}</option>
+                        @endforeach
+                    </select>
+                    <x-error name="kyc_level" />
+                </div>
+                <x-input label="Reason" name="note" maxlength="500" required />
+                <x-button>Save level</x-button>
+            </form>
+        @endcan
+
+        <ul class="flex flex-col gap-1 text-sm">
+            @foreach ($kycReviews as $kycReview)
+                <li>{{ $kycReview->created_at->toDateString() }}: {{ $kycReview->old_level->value }} to {{ $kycReview->new_level->value }} by {{ $kycReview->reviewer?->name ?? 'deleted user' }}. {{ $kycReview->note }}</li>
+            @endforeach
+        </ul>
+    </section>
+
     @if ($loginAttempts !== null)
         <section class="flex flex-col gap-3">
             <h2 class="text-lg font-semibold">Recent logins</h2>

@@ -31,6 +31,7 @@ class UserController extends Controller
         return view('admin.users.show', [
             'user' => $user->load('roles'),
             'roles' => Role::orderBy('name')->get(),
+            'kycReviews' => $user->kycReviews()->with('reviewer')->latest()->latest('id')->limit(10)->get(),
             'loginAttempts' => $request->user()->can(Permission::ViewLoginAttempts)
                 ? $user->loginAttempts()->latest()->latest('id')->limit(25)->get()
                 : null,
