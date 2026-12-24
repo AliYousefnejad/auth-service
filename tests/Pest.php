@@ -1,6 +1,7 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /*
@@ -15,7 +16,11 @@ use Tests\TestCase;
 */
 
 pest()->extend(TestCase::class)
- // ->use(RefreshDatabase::class)
+    ->use(LazilyRefreshDatabase::class)
+    ->beforeEach(function () {
+        $this->withoutVite();
+        Http::preventStrayRequests();
+    })
     ->in('Feature');
 
 /*
@@ -44,7 +49,9 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function fakeRecaptcha(bool $success = true): void
 {
-    // ..
+    config(['services.recaptcha.secret_key' => 'test-secret']);
+
+    Http::fake(['www.google.com/recaptcha/api/siteverify' => Http::response(['success' => $success])]);
 }
