@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\OtpPurpose;
+use App\Service\Sms\SmsSender;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -48,6 +50,32 @@ expect()->extend('toBeOne', function () {
 | global functions to help you to reduce the number of lines of code in your test files.
 |
 */
+
+/**
+ * Replace the SMS provider and keep the sent codes.
+ */
+function fakeSms(): object
+{
+    $sender = new class implements SmsSender
+    {
+        /** @var list<array{phone: string, code: string, purpose: OtpPurpose}> */
+        public array $sent = [];
+
+        public function sendOtp(string $phone, string $code, OtpPurpose $purpose): void
+        {
+            $this->sent[] = ['phone' => $phone, 'code' => $code, 'purpose' => $purpose];
+        }
+
+        public function lastCode(): string
+        {
+            return end($this->sent)['code'];
+        }
+    };
+
+    app()->instance(SmsSender::class, $sender);
+
+    return $sender;
+}
 
 function fakeRecaptcha(bool $success = true): void
 {

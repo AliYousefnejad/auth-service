@@ -40,6 +40,6 @@ it('shows login attempts only with their own permission', function () {
 });
 
 it('shows the admin link only to users who can open it', function () {
-    $this->actingAs(User::factory()->create())->get('/dashboard')->assertDontSee('Manage users');
-    $this->actingAs(userWith(Permission::ViewUsers))->get('/dashboard')->assertSee('Manage users');
+    $this->actingAs(User::factory()->create())->get('/dashboard')->assertDontSee(route('admin.users.index'));
+    $this->actingAs(userWith(Permission::ViewUsers))->get('/dashboard')->assertSee(route('admin.users.index'));
 });

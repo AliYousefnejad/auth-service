@@ -2,10 +2,7 @@
 
 use App\Models\User;
 use App\Notifications\PasswordChanged;
-use App\Notifications\PasswordResetCode;
 use App\Notifications\PasswordResetLink;
-use App\Service\Sms\LogSmsSender;
-use App\Service\Sms\SmsSender;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 
@@ -14,11 +11,6 @@ const NEW_PASSWORD = ['password' => 'a-brand-new-password', 'password_confirmati
 function requestReset(string $login): void
 {
     test()->post('/forgot-password', ['login' => $login, 'g-recaptcha-response' => 'token']);
-}
-
-function sentCode(User $user): string
-{
-    return Notification::sent($user, PasswordResetCode::class)->last()->code;
 }
 
 it('resets a password with an emailed link that works once', function () {
@@ -40,9 +32,10 @@ it('resets a password with an emailed link that works once', function () {
 it('resets a password with an sms code that works once', function () {
     Notification::fake();
     fakeRecaptcha();
-    $user = User::factory()->create(['phone' => '+491701234567']);
+    $user = User::factory()->withVerifiedPhone('+491701234567')->create();
+    $sms = fakeSms();
     requestReset('0049 170 1234567');
-    $code = sentCode($user);
+    $code = $sms->lastCode();
 
     $this->post('/reset-password-code', ['code' => $code, ...NEW_PASSWORD])->assertRedirect('/login');
     expect(Hash::check('a-brand-new-password', $user->fresh()->password))->toBeTrue();
@@ -52,29 +45,13 @@ it('resets a password with an sms code that works once', function () {
         ->assertSessionHasErrors('code');
 });
 
-it('sends the sms code to the phone of the user', function () {
-    fakeRecaptcha();
-    User::factory()->create(['phone' => '+491701234567']);
-    $this->mock(SmsSender::class)
-        ->shouldReceive('send')
-        ->once()
-        ->withArgs(fn (string $phone, string $message): bool => $phone === '+491701234567' && preg_match('/\b\d{6}\b/', $message) === 1);
-
-    requestReset('+491701234567');
-});
-
-it('refuses to write sms codes to the log in production', function () {
-    $this->app['env'] = 'production';
-
-    (new LogSmsSender)->send('+491701234567', 'code');
-})->throws(RuntimeException::class);
-
 it('rejects the right code after five wrong ones', function () {
     Notification::fake();
     fakeRecaptcha();
-    $user = User::factory()->create(['phone' => '+491701234567']);
+    $user = User::factory()->withVerifiedPhone('+491701234567')->create();
+    $sms = fakeSms();
     requestReset('+491701234567');
-    $code = sentCode($user);
+    $code = $sms->lastCode();
     $wrongCode = $code === '000000' ? '111111' : '000000';
 
     foreach (range(1, 5) as $attempt) {
@@ -87,18 +64,19 @@ it('rejects the right code after five wrong ones', function () {
 it('rejects an expired code', function () {
     Notification::fake();
     fakeRecaptcha();
-    $user = User::factory()->create(['phone' => '+491701234567']);
+    $user = User::factory()->withVerifiedPhone('+491701234567')->create();
+    $sms = fakeSms();
     requestReset('+491701234567');
 
-    $this->travel(11)->minutes();
+    $this->travel(6)->minutes();
 
-    $this->post('/reset-password-code', ['code' => sentCode($user), ...NEW_PASSWORD])->assertSessionHasErrors('code');
+    $this->post('/reset-password-code', ['code' => $sms->lastCode(), ...NEW_PASSWORD])->assertSessionHasErrors('code');
 });
 
 it('gives known and unknown accounts the same answer', function (string $known, string $unknown) {
     Notification::fake();
     fakeRecaptcha();
-    User::factory()->create(['email' => 'sam@example.com', 'phone' => '+491701234567']);
+    User::factory()->withVerifiedPhone('+491701234567')->create(['email' => 'sam@example.com']);
     $answer = fn (string $login): array => [
         ($response = $this->from('/forgot-password')->post('/forgot-password', ['login' => $login, 'g-recaptcha-response' => 'token']))->headers->get('Location'),
         $response->getSession()->get('status'),
@@ -110,16 +88,28 @@ it('gives known and unknown accounts the same answer', function (string $known, 
     'phone' => ['+491701234567', '+491709999999'],
 ]);
 
+it('does not send a reset code to an unverified number', function () {
+    fakeRecaptcha();
+    $sms = fakeSms();
+    User::factory()->create(['phone' => '+491701234567']);
+
+    requestReset('+491701234567');
+
+    expect($sms->sent)->toBe([]);
+});
+
 it('sends at most three messages in fifteen minutes', function () {
     Notification::fake();
     fakeRecaptcha();
-    $user = User::factory()->create(['phone' => '+491701234567']);
+    $user = User::factory()->withVerifiedPhone('+491701234567')->create();
+
+    $sms = fakeSms();
 
     foreach (range(1, 4) as $attempt) {
         requestReset('+491701234567');
     }
 
-    Notification::assertSentToTimes($user, PasswordResetCode::class, 3);
+    expect($sms->sent)->toHaveCount(3);
 });
 
 it('changes the password only with the current one', function () {

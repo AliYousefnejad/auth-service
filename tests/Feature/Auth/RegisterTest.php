@@ -20,18 +20,23 @@ function registrationData(array $overrides = []): array
 it('creates an account, logs the user in and records the ip address', function () {
     fakeRecaptcha();
 
-    $this->post('/register', registrationData())->assertRedirect('/dashboard');
+    $sms = fakeSms();
+
+    $this->post('/register', registrationData())->assertRedirect('/account/phone');
 
     $user = User::sole();
     $this->assertAuthenticatedAs($user);
     expect($user->email)->toBe('sam@example.com')
-        ->and($user->phone)->toBe('+491701234567')
+        ->and($user->phone)->toBeNull()
         ->and(Hash::check('a-long-password', $user->password))->toBeTrue();
     $this->assertDatabaseHas('login_attempts', [
         'user_id' => $user->id,
         'method' => LoginMethod::Registration,
         'ip_address' => '127.0.0.1',
     ]);
+
+    $this->post('/account/phone/verify', ['code' => $sms->lastCode()])->assertRedirect('/dashboard');
+    expect($user->fresh()->phone)->toBe('+491701234567');
 });
 
 it('creates several accounts without a phone number', function () {
@@ -45,7 +50,7 @@ it('creates several accounts without a phone number', function () {
 
 it('rejects invalid details', function (array $overrides, string $field) {
     fakeRecaptcha();
-    User::factory()->create(['email' => 'taken@example.com', 'phone' => '+491700000000']);
+    User::factory()->withVerifiedPhone('+491700000000')->create(['email' => 'taken@example.com']);
 
     $this->post('/register', registrationData($overrides))->assertSessionHasErrors($field);
 

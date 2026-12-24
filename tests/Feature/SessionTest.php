@@ -13,7 +13,8 @@ it('tells guests that they are not logged in', function () {
 it('returns the current user with status, kyc level and permissions', function () {
     $user = User::factory()
         ->hasAttached(Role::factory()->withPermissions(Permission::ViewUsers))
-        ->create(['name' => 'Sam', 'email' => 'sam@example.com', 'phone' => '+491701234567']);
+        ->withVerifiedPhone('+491701234567')
+        ->create(['name' => 'Sam', 'email' => 'sam@example.com']);
     $user->forceFill(['kyc_level' => KycLevel::Identity])->save();
 
     $this->actingAs($user)->getJson('/session')->assertOk()->assertExactJson([
@@ -24,6 +25,8 @@ it('returns the current user with status, kyc level and permissions', function (
             'email' => 'sam@example.com',
             'email_verified' => true,
             'phone' => '+491701234567',
+            'phone_verified' => true,
+            'two_factor_enabled' => false,
             'status' => 'active',
             'kyc_level' => 2,
             'permissions' => ['users.view'],
