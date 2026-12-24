@@ -4,14 +4,16 @@ An authentication and authorization service built with Laravel 13 and Octane. It
 
 ## Features
 
-- Login with email or phone, protected by reCAPTCHA and rate limits
+- Login with a password or an SMS code, protected by reCAPTCHA and rate limits
+- Two-factor login with an authenticator app and recovery codes
+- Email and phone verification
 - Fingerprint and face login with passkeys (WebAuthn)
 - Google and GitHub login
 - OAuth2 server with PKCE for web and mobile applications
 - Password reset by email link or SMS code
 - Login history with IP address, browser and method
 - Roles and permissions, with admin pages to manage and block users
-- KYC levels with a review history
+- KYC levels with a review history, and a Shahkar check of the national code and phone
 
 ## Requirements
 
@@ -88,4 +90,4 @@ vendor/bin/pint
 - [Technical architecture](docs/TAD.md): design, security rules, permissions and deployment
 - [Entity relationship diagram](docs/ERD.md): database tables
 
-Read the [deployment steps](docs/TAD.md#deployment) before going to production. A real SMS provider must be added first, and the service has not been tested on PostgreSQL or MySQL yet.
+Read the [deployment steps](docs/TAD.md#deployment) before going to production. Kavenegar needs an API key and an approved template, and a real Shahkar provider must be added first. The service has not been tested on PostgreSQL or MySQL yet.

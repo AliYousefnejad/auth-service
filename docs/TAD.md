@@ -6,11 +6,11 @@ Update this file in the same commit as any change to components, permissions, se
 
 A Laravel application that handles accounts:
 
-- **Authentication** (who are you?): registration, password login, fingerprint or face login, login history, password reset by email or SMS, Google and GitHub login.
+- **Authentication** (who are you?): registration, login with a password, SMS code, fingerprint or face, two-factor login, email and phone verification, login history, password reset by email or SMS, Google and GitHub login.
 - **Login server** (OAuth2): other applications send their users here to log in.
 - **Authorization** (what may you do?): roles, permissions, user administration and blocking.
 
-Not built yet: email verification, a real SMS provider, and uploading KYC documents.
+Not built yet: a real Shahkar provider, uploading KYC documents, and an admin action to reset two-factor login.
 
 ## Overview
 
@@ -23,7 +23,8 @@ flowchart LR
     App --> Redis[("Redis<br>sessions, cache, rate limits, queue")]
     App -->|checks captcha| Google["Google reCAPTCHA"]
     Redis --> Worker["Queue worker"]
-    Worker --> Messages["Email and SMS providers"]
+    Worker --> Messages["Email server and Kavenegar"]
+    App -->|checks national code| Shahkar["Shahkar provider"]
 ```
 
 This is the production design. Local development uses SQLite for everything.
@@ -36,6 +37,8 @@ This is the production design. Local development uses SQLite for everything.
 | Fingerprint and face | `laravel/passkeys` (WebAuthn) |
 | OAuth2 server | `laravel/passport` |
 | Google and GitHub login | `laravel/socialite` |
+| Two-factor login | `pragmarx/google2fa`, `bacon/bacon-qr-code` |
+| SMS | Kavenegar |
 | Tests | Pest |
 
 ## Code structure
@@ -49,7 +52,9 @@ A request passes through these layers:
 | Controller | `app/Http/Controllers` | Connect the request, service and response |
 | Service | `app/Service/Auth` | Login, registration, captcha, password, blocking and role logic |
 | SMS | `app/Service/Sms` | `SmsSender` interface with one class per provider |
-| Notification | `app/Notifications` | Emails and SMS, sent by the queue |
+| Shahkar | `app/Service/Shahkar` | `ShahkarVerifier` interface with one class per provider |
+| Job | `app/Jobs` | Send SMS codes from the queue |
+| Notification | `app/Notifications` | Emails, sent by the queue |
 | Policy | `app/Policies` | Rules that depend on a specific record |
 | Listener | `app/Listeners` | Save login attempts when Laravel reports them |
 | Model | `app/Models` | Database access |
@@ -76,16 +81,47 @@ sequenceDiagram
 
 The device checks the fingerprint, face or PIN and signs a random challenge. The server checks the signature with the stored public key. Biometric data never reaches the server. Adding or removing a device asks for the password first.
 
+## SMS codes (OTP)
+
+One service, `OtpService`, handles the codes for login, phone verification and password reset.
+
+- A code has 6 digits and works once, for 5 minutes and 5 tries, and only for the purpose it was sent for.
+- A number can get 3 codes in 15 minutes and 10 a day, across all purposes.
+- Only verified numbers can log in or reset a password. Other numbers get the same answer but no message.
+- Forms for guests require the captcha, because every SMS costs money.
+
+`SMS_DRIVER` chooses the provider:
+
+| Driver | Use |
+|---|---|
+| `log` | Development. Writes codes to the log and refuses to run in production. |
+| `kavenegar` | Production. Needs `KAVENEGAR_API_KEY` and an approved template with `%token` in `KAVENEGAR_TEMPLATE`. Separate templates are possible with `KAVENEGAR_TEMPLATE_LOGIN`, `_VERIFY_PHONE` and `_RESET_PASSWORD`. |
+
+To add a provider, create a class that implements `SmsSender` and add it to the `match` in `AppServiceProvider`.
+
+## Email and phone verification
+
+- **Email:** a signed link is sent after registration. The admin pages need a verified email. Other applications receive `email_verified` and decide for themselves.
+- **Phone:** a number is saved only after its code is confirmed. A verified number belongs to one account.
+
+Phone numbers are stored in the international format. `09121234567` and Persian digits are accepted.
+
+## Two-factor login
+
+After a password, SMS code, Google or GitHub login, the user also enters a code from an authenticator app. Fingerprint and face login skip this step, because they already need the device and its owner.
+
+- The secret is encrypted. Each app code works once.
+- 8 recovery codes are shown once and stored as hashes.
+- 5 tries in 15 minutes per user. Starting the login again does not reset this.
+
 ## Password reset
 
 - **By email:** a link that works once, for 60 minutes.
-- **By phone:** a 6-digit code that works once, for 10 minutes and 5 tries.
+- **By phone:** an SMS code to a verified number.
 
-Each account can request 3 messages in 15 minutes. Known and unknown accounts get the same answer. Changing or resetting a password logs out every other device, ends the access of other applications and sends an email notice.
+Each account can request 3 links in 15 minutes. Known and unknown accounts get the same answer. Changing or resetting a password logs out every other device, ends the access of other applications and sends an email notice.
 
-Phone numbers are not verified at registration. Someone who enters a wrong number gives its owner the ability to reset the password, so verify numbers before relying on this in production.
-
-To add an SMS provider, create a class that implements `SmsSender` and add it to the `match` in `AppServiceProvider`. The `log` driver refuses to run in production.
+A reset does not turn off two-factor login.
 
 ## Login server (OAuth2)
 
@@ -109,7 +145,7 @@ sequenceDiagram
 | none | ID and status |
 | `profile` | Name |
 | `email` | Email and whether it is verified |
-| `phone` | Phone number |
+| `phone` | Phone number and whether it is verified |
 | `kyc` | KYC level |
 
 Register an application with `php artisan passport:client`. Add `--public` for mobile and browser apps, which cannot keep a secret and must use PKCE.
@@ -135,7 +171,9 @@ Register an application with `php artisan passport:client`. Add `--public` for m
     "name": "Sam",
     "email": "sam@example.com",
     "email_verified": true,
-    "phone": "+491701234567",
+    "phone": "+989121234567",
+    "phone_verified": true,
+    "two_factor_enabled": false,
     "status": "active",
     "kyc_level": 2,
     "permissions": ["users.view"]
@@ -152,11 +190,20 @@ Frontends use these values to choose what to show. The server must still check e
 | Level | Meaning |
 |---|---|
 | 0 | Not verified |
-| 1 | Contact details confirmed |
+| 1 | Phone and national code belong to the same person (Shahkar) |
 | 2 | Identity document checked |
 | 3 | Identity and address checked |
 
-A person with `kyc.update` sets the level by hand and gives a reason. Nobody can change their own level. Every change is kept in `kyc_reviews`.
+**Level 1 is automatic.** The user verifies an Iranian mobile number and enters a national code. The control digit is checked first, then Shahkar is asked.
+
+- 3 checks a day per user. Outages do not count.
+- One account per national code, and one national code per account.
+- The national code is stored encrypted and is never sent to frontends or other applications.
+- A new phone number sets the level back to 0.
+
+`SHAHKAR_DRIVER=fake` gives a fixed answer and refuses to run in production. To connect the real service, create a class that implements `ShahkarVerifier` and add it to the `match` in `AppServiceProvider`.
+
+**Levels 2 and 3 are set by hand.** A person with `kyc.update` chooses the level and gives a reason. Nobody can change their own level. Every change is kept in `kyc_reviews`.
 
 ## Google and GitHub login
 
@@ -196,13 +243,16 @@ To add a permission, add a case to `app/Enums/Permission.php`, protect the route
 | Finding out who has an account | Login gives the same error for an unknown account and a wrong password. Registration does reveal that an email is taken. |
 | Session theft through a fixed ID | New session ID after login |
 | Forged IP addresses | Forwarded addresses are accepted only from `TRUSTED_PROXIES` |
+| Stolen password | Two-factor login |
+| SMS costs and spam | Captcha, 3 codes in 15 minutes and 10 a day per number |
+| Stolen database | National codes and two-factor secrets are encrypted with `APP_KEY` |
 | Data leaking between requests in Octane | No user data in singletons or static properties |
 
 IP addresses are personal data. They are deleted after 90 days (`LoginAttempt::RETENTION_DAYS`). Failed passkey logins are not recorded yet.
 
 ## Deployment
 
-1. Set the production values listed in `.env.example`: HTTPS `APP_URL`, database, Redis, reCAPTCHA keys, mail server, SMS provider and `TRUSTED_PROXIES`.
+1. Set the production values listed in `.env.example`: HTTPS `APP_URL`, database, Redis, reCAPTCHA keys, mail server, Kavenegar, Shahkar and `TRUSTED_PROXIES`. Keep `APP_KEY` safe and unchanged: without it, national codes and two-factor secrets cannot be read.
 2. Run `php artisan passport:keys` once and use the same two keys on every server. Then run `php artisan migrate --force`.
 3. Run `php artisan db:seed --class=RoleSeeder --force`. It is safe to repeat.
 4. Run `npm run build`, then `php artisan octane:reload`.

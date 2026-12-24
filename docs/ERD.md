@@ -28,6 +28,14 @@ erDiagram
         string phone UK "nullable, international format"
         timestamp blocked_at "nullable, set while blocked"
         tinyint kyc_level "0 to 3"
+        timestamp phone_verified_at "nullable, an unverified phone cannot log in by SMS"
+        text national_code "nullable, encrypted"
+        string national_code_hash UK "nullable, keyed hash to find duplicates"
+        timestamp national_code_verified_at "nullable, confirmed by Shahkar"
+        text two_factor_secret "nullable, encrypted"
+        text two_factor_recovery_codes "nullable, encrypted list of hashes"
+        bigint two_factor_last_step "stops a code from being used twice"
+        timestamp two_factor_confirmed_at "nullable, set while two-factor login is on"
     }
     passkeys {
         bigint id PK
@@ -50,7 +58,7 @@ erDiagram
     kyc_reviews {
         bigint id PK
         bigint user_id FK
-        bigint reviewer_id FK "null when the reviewer was deleted"
+        bigint reviewer_id FK "null for automatic changes and deleted reviewers"
         tinyint old_level
         tinyint new_level
         string note "reason"
@@ -59,7 +67,7 @@ erDiagram
     login_attempts {
         bigint id PK
         bigint user_id FK "null when no account matched"
-        string method "password, passkey, remember_me, registration, google, github"
+        string method "password, otp, two_factor, passkey, remember_me, registration, google, github"
         string status "succeeded, failed, blocked"
         string ip_address "IPv4 or IPv6"
         string user_agent "browser, up to 512 characters"
@@ -93,7 +101,7 @@ erDiagram
     }
 ```
 
-Deleting a user also deletes their passkeys, social accounts, KYC reviews, login attempts and role assignments. Reset codes sent by SMS live in the cache for 10 minutes, not in a table.
+Deleting a user also deletes their passkeys, social accounts, KYC reviews, login attempts and role assignments. SMS codes live in the cache for 5 minutes, not in a table.
 
 ## OAuth2 server
 
